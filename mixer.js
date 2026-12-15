@@ -35,7 +35,7 @@
     el.querySelector('[data-action="muting"]').textContent = media.muted ? 'Unmute' : 'Mute';
     el.querySelector('[data-action="muting"]').setAttribute('aria-pressed',String(media.muted));
     const slider = el.querySelector('.volume');
-    if (document.activeElement !== slider) slider.value = Math.round(media.volume*100);
+    if (!row.volumeEditing) slider.value = Math.round(media.volume*100);
     el.querySelector('.volume-value').textContent = `${slider.value}%`;
     el.querySelector('[data-action="popout"]').textContent = popped ? 'Show pop-out' : 'Pop out';
     el.querySelector('[data-action="cancel-hold"]').disabled = !media.holding;
@@ -45,7 +45,7 @@
   }
   function add(player) {
     const el = document.querySelector('#player-template').content.firstElementChild.cloneNode(true);
-    const row = {el,player};
+    const row = {el,player,volumeRevision:0,volumeEditing:false};
     el.querySelector('h2').textContent = player.title;
     el.querySelector('.host').textContent = player.host;
     el.querySelector('.volume').setAttribute('aria-label',`Volume for ${player.title}`);
@@ -70,10 +70,27 @@
       await poll();
     });
     const volume = el.querySelector('.volume');
-    volume.addEventListener('input',() => { el.querySelector('.volume-value').textContent = `${volume.value}%`; });
+    volume.addEventListener('input',() => {
+      row.volumeRevision++;
+      row.volumeEditing = true;
+      el.querySelector('.volume-value').textContent = `${volume.value}%`;
+    });
+    function cancelVolumePreview() {
+      if (!row.volumeEditing || row.volumeCommit === row.volumeRevision) return;
+      row.volumeRevision++;
+      row.volumeEditing = false;
+      update(row,{});
+    }
+    volume.addEventListener('pointercancel',cancelVolumePreview);
+    volume.addEventListener('blur',cancelVolumePreview);
     // Change commits on release/keyboard input; do not flood the service worker during a drag.
     volume.addEventListener('change',async () => {
+      const revision = ++row.volumeRevision;
+      row.volumeCommit = revision;
+      row.volumeEditing = true;
       const result = await request('volume',targetOf(row.player),Number(volume.value)/100);
+      if (revision !== row.volumeRevision) return;
+      row.volumeEditing = false;
       if (result.status !== 'ok') el.querySelector('.row-status').textContent = message(result);
       await poll();
     });
