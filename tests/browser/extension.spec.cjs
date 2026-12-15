@@ -187,6 +187,13 @@ test('multi-view keeps two source tabs alive with independent mixer controls and
   expect(await second.locator('#main').evaluate(v=>v.muted)).toBe(true);
   await chargers.getByRole('slider').evaluate(input=>{input.value='25';input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));});
   await expect.poll(()=>second.locator('#main').evaluate(v=>v.volume)).toBe(0.25);
+  const volume=chargers.getByRole('slider');
+  await volume.focus();
+  await second.locator('#main').evaluate(v=>{v.volume=0.61;});
+  await expect(volume).toHaveValue('61');
+  await expect(volume).toBeFocused();
+  await volume.press('ArrowRight');
+  await expect.poll(()=>second.locator('#main').evaluate(v=>v.volume)).toBe(0.62);
   expect(await first.locator('#main').evaluate(v=>v.volume)).toBe(1);
   await redzone.getByRole('button',{name:'Pause',exact:true}).click();
   await expect.poll(()=>first.locator('#main').evaluate(v=>v.paused)).toBe(true);
